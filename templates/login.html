@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyMate AI — Login</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 16px; }
+    .card { background: #1e293b; padding: 28px; border-radius: 16px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h1 { margin: 0 0 6px; font-size: 24px; color: #38bdf8; }
+    p { margin: 0 0 20px; color: #94a3b8; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; }
+    .btn-row { display: flex; gap: 10px; }
+    button { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 15px; }
+    .btn-login { background: #38bdf8; color: #0f172a; }
+    .btn-signup { background: #334155; color: #f8fafc; }
+    .msg { padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+    .err { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .ok { background: rgba(34,197,94,0.2); color: #86efac; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>StudyMate AI</h1>
+    <p>Your personal RAG-powered AI study partner</p>
+    {% if error %}<div class="msg err">{{ error }}</div>{% endif %}
+    {% if success %}<div class="msg ok">{{ success }}</div>{% endif %}
+    <form method="POST">
+      <input type="email" name="email" placeholder="Email address" required>
+      <input type="password" name="password" placeholder="Password (min 6 chars)" required>
+      <div class="btn-row">
+        <button type="submit" name="action" value="login" class="btn-login">Log In</button>
+        <button type="submit" name="action" value="signup" class="btn-signup">Sign Up</button>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

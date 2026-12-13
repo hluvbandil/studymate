@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyMate AI</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --text: #f8fafc; --muted: #94a3b8; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--card); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+    header h2 { margin: 0; font-size: 18px; color: var(--accent); }
+    .container { max-width: 900px; margin: 0 auto; padding: 14px; }
+    .doc-bar { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"], textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 10px; border-radius: 8px; font-size: 14px; }
+    select { flex: 1; min-width: 200px; }
+    button { background: var(--accent); color: #0f172a; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    button.sec { background: #334155; color: var(--text); }
+    button.danger { background: #ef4444; color: #fff; }
+    .tabs { display: flex; overflow-x: auto; gap: 6px; margin-bottom: 14px; padding-bottom: 4px; }
+    .tab { background: var(--card); color: var(--muted); white-space: nowrap; padding: 9px 14px; border-radius: 20px; border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .panel { display: none; background: var(--card); padding: 16px; border-radius: 14px; }
+    .panel.active { display: block; }
+    .chat-box { height: 340px; overflow-y: auto; background: var(--bg); padding: 12px; border-radius: 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 10px 14px; border-radius: 12px; max-width: 88%; line-height: 1.5; font-size: 14px; }
+    .msg.user { background: var(--accent); color: #0f172a; align-self: flex-end; }
+    .msg.ai { background: #263348; color: var(--text); align-self: flex-start; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row input { flex: 1; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--bg); padding: 14px; border-radius: 10px; text-align: center; }
+    .stat-card h3 { margin: 0; font-size: 22px; color: var(--accent); }
+    .quiz-q { background: var(--bg); padding: 12px; border-radius: 10px; margin-bottom: 12px; }
+    .opt-label { display: block; padding: 8px; margin: 4px 0; background: #1e293b; border-radius: 6px; cursor: pointer; }
+    .markdown-out { background: var(--bg); padding: 14px; border-radius: 10px; margin-top: 12px; line-height: 1.6; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>StudyMate AI</h2>
+    <div>
+      <span style="font-size:12px; color:var(--muted); margin-right:8px;">{{ user_email }}</span>
+      <a href="/logout" style="color:#f87171; font-size:13px; text-decoration:none;">Logout</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Active Study Material Selector -->
+    <div class="doc-bar">
+      <select id="docSelect"></select>
+      <button class="sec" onclick="toggleUpload()">+ Upload Material</button>
+      <button class="danger" onclick="deleteDoc()">Delete</button>
+    </div>
+
+    <!-- Feature 1: Upload Panel -->
+    <div id="uploadBox" class="doc-bar" style="display:none; flex-direction:column; align-items:stretch;">
+      <strong>Upload PDF, TXT, or Scanned Note Image (OCR)</strong>
+      <input type="text" id="subjectInput" placeholder="Subject name (e.g., Operating Systems, Biology)">
+      <input type="file" id="fileInput" accept=".pdf,.txt,.png,.jpg,.jpeg">
+      <button onclick="uploadMaterial()">Upload & Index for RAG</button>
+      <span id="uploadStatus" style="font-size:13px; color:var(--accent);"></span>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('tutor', this)">Teach Me</button>
+      <button class="tab" onclick="switchTab('chat', this)">RAG Chat</button>
+      <button class="tab" onclick="switchTab('revision', this)">Quick Revision</button>
+      <button class="tab" onclick="switchTab('signatures', this)">Signatures</button>
+      <button class="tab" onclick="switchTab('practice', this)">Unlimited Practice</button>
+      <button class="tab" onclick="switchTab('askme', this)">Ask Me a Question</button>
+      <button class="tab" onclick="switchTab('quiz', this)">Quick Test</button>
+      <button class="tab" onclick="switchTab('stats', this)">Progress</button>
+    </div>
+
+    <!-- Feature 2: AI Tutor — Teach Me -->
+    <div id="panel-tutor" class="panel active">
+      <h3>AI Tutor — Step-by-Step Teaching</h3>
+      <div class="chat-box" id="tutorBox"></div>
+      <div class="row">
+        <input type="text" id="tutorInput" placeholder="Enter a topic to learn (or say 'next topic' / 'give example')...">
+        <button onclick="sendChat('teach')">Teach</button>
+      </div>
+    </div>
+
+    <!-- Feature 4: RAG AI Chat -->
+    <div id="panel-chat" class="panel">
+      <h3>Ask Anything About Your Selected Material</h3>
+      <div class="chat-box" id="chatBox"></div>
+      <div class="row">
+        <input type="text" id="chatInput" placeholder="Ask a question from your PDF/notes...">
+        <button onclick="sendChat('chat')">Ask</button>
+      </div>
+    </div>
+
+    <!-- Feature 5: Quick Revision -->
+    <div id="panel-revision" class="panel">
+      <h3>Quick Exam Revision Generator</h3>
+      <div class="row">
+        <input type="text" id="revTopic" placeholder="Optional topic focus (leave blank for full notes)">
+        <button onclick="runStudyTool('revision', 'revTopic', 'revOut')">Generate Notes</button>
+      </div>
+      <div id="revOut" class="markdown-out">Select a material and click Generate Notes.</div>
+    </div>
+
+    <!-- Feature 11: Signatures -->
+    <div id="panel-signatures" class="panel">
+      <h3>Signatures — Formulas, Shortcuts & Memory Tricks</h3>
+      <div class="row">
+        <input type="text" id="sigTopic" placeholder="Optional topic (e.g., Chapter 2 formulas)">
+        <button onclick="runStudyTool('signatures', 'sigTopic', 'sigOut')">Extract Signatures</button>
+      </div>
+      <div id="sigOut" class="markdown-out">Extract key formulas, definitions, and memory tricks.</div>
+    </div>
+
+    <!-- Feature 6 & 7: Unlimited Random Question Practice + Instant Checking -->
+    <div id="panel-practice" class="panel">
+      <h3>Unlimited Random Question Practice</h3>
+      <div class="row" style="margin-bottom:12px;">
+        <select id="diffSelect" style="max-width:160px;">
+          <option>Easy</option>
+          <option selected>Medium</option>
+          <option>Exam Style</option>
+          <option>Mixed</option>
+        </select>
+        <button onclick="nextRandomQuestion()">Generate Random Question</button>
+      </div>
+      <div id="pracQ" class="markdown-out">Click "Generate Random Question" to start practicing endlessly.</div>
+      <div id="pracAnswerArea" style="display:none; margin-top:10px;">
+        <textarea id="pracUserAns" rows="3" style="width:100%;" placeholder="Type your answer here..."></textarea>
+        <button style="margin-top:8px;" onclick="checkPracticeAnswer()">Check Answer</button>
+      </div>
+      <div id="pracFeedback" class="markdown-out" style="display:none;"></div>
+    </div>
+
+    <!-- Feature 9: Ask Me a Question (Interactive Teacher Loop) -->
+    <div id="panel-askme" class="panel">
+      <h3>Ask Me a Question — Conversational Oral Exam</h3>
+      <button onclick="startAskMe()">Start / Next Teacher Question</button>
+      <div id="askMeQ" class="markdown-out">StudyMate will quiz you one question at a time and evaluate your reasoning.</div>
+      <div id="askMeInputBox" style="display:none; margin-top:10px;">
+        <textarea id="askMeAns" rows="3" style="width:100%;" placeholder="Explain your answer..."></textarea>
+        <button style="margin-top:8px;" onclick="submitAskMe()">Submit & Get Follow-Up</button>
+      </div>
+      <div id="askMeFeedback" class="markdown-out" style="display:none;"></div>
+    </div>
+
+    <!-- Feature 8: Quick Test / MCQ Quiz -->
+    <div id="panel-quiz" class="panel">
+      <h3>Structured Quick Test (MCQ)</h3>
+      <div class="row" style="margin-bottom:12px;">
+        <select id="quizCount" style="max-width:150px;">
+          <option value="5">5 Questions</option>
+          <option value="10">10 Questions</option>
+        </select>
+        <button onclick="generateQuiz()">Start Quiz</button>
+      </div>
+      <div id="quizContainer"></div>
+      <button id="submitQuizBtn" style="display:none;" onclick="gradeQuiz()">Submit Test</button>
+      <div id="quizResult" class="markdown-out" style="display:none;"></div>
+    </div>
+
+    <!-- Feature 10: Learning Progress & Performance -->
+    <div id="panel-stats" class="panel">
+      <h3>Learning Progress & Performance</h3>
+      <div class="stat-grid">
+        <div class="stat-card"><h3 id="stTotal">0</h3><span>Attempted</span></div>
+        <div class="stat-card"><h3 id="stCorrect">0</h3><span>Correct</span></div>
+        <div class="stat-card"><h3 id="stAcc">0%</h3><span>Accuracy</span></div>
+      </div>
+      <h4>Topics Needing Revision</h4>
+      <ul id="weakList"></ul>
+      <h4>Recent Quiz Scores</h4>
+      <ul id="quizHistList"></ul>
+    </div>
+  </div>
+
+<script>
+let histories = { teach: [], chat: [] };
+let recentPracQuestions = [];
+let currentPrac = null;
+let currentAskMe = null;
+let currentQuizData = [];
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'stats') loadStats();
+}
+
+function toggleUpload() {
+  const box = document.getElementById('uploadBox');
+  box.style.display = box.style.display === 'none' ? 'flex' : 'none';
+}
+
+async function loadDocs() {
+  const res = await fetch('/api/documents');
+  const data = await res.json();
+  const sel = document.getElementById('docSelect');
+  sel.innerHTML = data.documents.length
+    ? data.documents.map(d => `<option value="${d.id}">[${d.subject}] ${d.filename}</option>`).join('')
+    : '<option value="">No materials uploaded yet</option>';
+}
+
+async function uploadMaterial() {
+  const file = document.getElementById('fileInput').files[0];
+  const subject = document.getElementById('subjectInput').value;
+  if (!file) return alert('Choose a file first');
+  const status = document.getElementById('uploadStatus');
+  status.textContent = 'Extracting text & building RAG index...';
+
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('subject', subject);
+
+  const res = await fetch('/api/documents', { method: 'POST', body: fd });
+  const data = await res.json();
+  status.textContent = data.message || data.error;
+  if (res.ok) { await loadDocs(); toggleUpload(); }
+}
+
+async function deleteDoc() {
+  const id = document.getElementById('docSelect').value;
+  if (!id || !confirm('Delete this study material?')) return;
+  await fetch('/api/documents/' + id, { method: 'DELETE' });
+  loadDocs();
+}
+
+async function sendChat(mode) {
+  const input = document.getElementById(mode === 'teach' ? 'tutorInput' : 'chatInput');
+  const box = document.getElementById(mode === 'teach' ? 'tutorBox' : 'chatBox');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  box.innerHTML += `<div class="msg user">${msg}</div>`;
+  histories[mode].push({ role: 'user', content: msg });
+
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode,
+      message: msg,
+      doc_id: document.getElementById('docSelect').value,
+      history: histories[mode]
+    })
+  });
+  const data = await res.json();
+  const reply = data.reply || data.error;
+  histories[mode].push({ role: 'assistant', content: reply });
+  box.innerHTML += `<div class="msg ai">${marked.parse(reply)}</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+async function runStudyTool(tool, topicInputId, outId) {
+  const out = document.getElementById(outId);
+  out.innerHTML = 'Generating from your study material...';
+  const res = await fetch('/api/study-tools', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tool,
+      topic: document.getElementById(topicInputId).value,
+      doc_id: document.getElementById('docSelect').value
+    })
+  });
+  const data = await res.json();
+  out.innerHTML = marked.parse(data.result || data.error);
+}
+
+async function nextRandomQuestion() {
+  const qBox = document.getElementById('pracQ');
+  qBox.innerHTML = 'Generating question...';
+  document.getElementById('pracFeedback').style.display = 'none';
+
+  const res = await fetch('/api/random-question', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      difficulty: document.getElementById('diffSelect').value,
+      recent_questions: recentPracQuestions,
+      doc_id: document.getElementById('docSelect').value
+    })
+  });
+  const data = await res.json();
+  if (data.error) { qBox.textContent = data.error; return; }
+
+  currentPrac = data;
+  recentPracQuestions.push(data.question);
+  qBox.innerHTML = `<strong>Topic: ${data.topic}</strong><br><br>${data.question}<br><small style="color:var(--muted)">Hint: ${data.hint}</small>`;
+  document.getElementById('pracUserAns').value = '';
+  document.getElementById('pracAnswerArea').style.display = 'block';
+}
+
+async function checkPracticeAnswer() {
+  const fb = document.getElementById('pracFeedback');
+  fb.style.display = 'block';
+  fb.innerHTML = 'Evaluating your answer...';
+
+  const res = await fetch('/api/evaluate-answer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question: currentPrac.question,
+      topic: currentPrac.topic,
+      user_answer: document.getElementById('pracUserAns').value,
+      doc_id: document.getElementById('docSelect').value
+    })
+  });
+  const data = await res.json();
+  fb.innerHTML = `<strong>${data.is_correct ? '✅ Correct!' : '❌ Needs Review'}</strong><br><br>
+    <strong>Feedback:</strong> ${data.feedback}<br><br>
+    <strong>Model Answer:</strong> ${data.correct_answer}`;
+}
+
+async function startAskMe() {
+  const qBox = document.getElementById('askMeQ');
+  qBox.innerHTML = 'Teacher is preparing a question...';
+  const res = await fetch('/api/random-question', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ difficulty: 'Mixed', doc_id: document.getElementById('docSelect').value })
+  });
+  const data = await res.json();
+  if (data.error) { qBox.textContent = data.error; return; }
+  currentAskMe = data;
+  qBox.innerHTML = `<strong>Teacher asks:</strong> ${data.question}`;
+  document.getElementById('askMeInputBox').style.display = 'block';
+  document.getElementById('askMeFeedback').style.display = 'none';
+}
+
+async function submitAskMe() {
+  const fb = document.getElementById('askMeFeedback');
+  fb.style.display = 'block';
+  fb.innerHTML = 'Evaluating...';
+
+  const res = await fetch('/api/evaluate-answer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question: currentAskMe.question,
+      topic: currentAskMe.topic,
+      user_answer: document.getElementById('askMeAns').value,
+      doc_id: document.getElementById('docSelect').value,
+      ask_next: true
+    })
+  });
+  const data = await res.json();
+  fb.innerHTML = `<strong>${data.is_correct ? '✅ Great job!' : '💡 Let’s refine that:'}</strong> ${data.feedback}<br><br>
+    <strong>Complete Explanation:</strong> ${data.correct_answer}`;
+  if (data.next_question) {
+    currentAskMe = { question: data.next_question, topic: currentAskMe.topic };
+    document.getElementById('askMeQ').innerHTML = `<strong>Follow-Up Question:</strong> ${data.next_question}`;
+    document.getElementById('askMeAns').value = '';
+  }
+}
+
+async function generateQuiz() {
+  const container = document.getElementById('quizContainer');
+  container.innerHTML = 'Generating MCQ test from your material...';
+  document.getElementById('quizResult').style.display = 'none';
+
+  const res = await fetch('/api/generate-quiz', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      num_questions: document.getElementById('quizCount').value,
+      doc_id: document.getElementById('docSelect').value
+    })
+  });
+  const data = await res.json();
+  if (data.error) { container.textContent = data.error; return; }
+
+  currentQuizData = data.questions;
+  container.innerHTML = currentQuizData.map((q, i) => `
+    <div class="quiz-q">
+      <strong>Q${i + 1}. ${q.question}</strong>
+      ${q.options.map((opt, oi) => `
+        <label class="opt-label"><input type="radio" name="q${i}" value="${oi}"> ${opt}</label>
+      `).join('')}
+    </div>
+  `).join('');
+  document.getElementById('submitQuizBtn').style.display = 'inline-block';
+}
+
+async function gradeQuiz() {
+  let score = 0;
+  let reviewHtml = '';
+  currentQuizData.forEach((q, i) => {
+    const picked = document.querySelector(`input[name="q${i}"]:checked`);
+    const ans = picked ? parseInt(picked.value) : -1;
+    const right = ans === q.correct_index;
+    if (right) score++;
+    reviewHtml += `<p><strong>Q${i + 1}:</strong> ${right ? '✅ Correct' : '❌ Incorrect'} — Correct: <em>${q.options[q.correct_index]}</em><br><small>${q.explanation}</small></p>`;
+  });
+
+  const resBox = document.getElementById('quizResult');
+  resBox.style.display = 'block';
+  resBox.innerHTML = `<h3>Final Score: ${score} / ${currentQuizData.length}</h3>` + reviewHtml;
+
+  const selText = document.getElementById('docSelect').selectedOptions[0]?.text || 'Study Material';
+  await fetch('/api/stats', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ score, total: currentQuizData.length, subject: selText })
+  });
+}
+
+async function loadStats() {
+  const res = await fetch('/api/stats');
+  const s = await res.json();
+  document.getElementById('stTotal').textContent = s.total_attempted;
+  document.getElementById('stCorrect').textContent = s.correct_answers;
+  document.getElementById('stAcc').textContent = s.accuracy + '%';
+  document.getElementById('weakList').innerHTML = (s.weak_topics || []).map(t => `<li>${t}</li>`).join('') || '<li>No weak topics flagged yet!</li>';
+  document.getElementById('quizHistList').innerHTML = (s.quiz_history || []).map(q => `<li>${q.subject}: ${q.score}/${q.total}</li>`).join('') || '<li>No quizzes taken yet.</li>';
+}
+
+loadDocs();
+</script>
+</body>
+</html>
